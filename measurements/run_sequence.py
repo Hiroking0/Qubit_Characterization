@@ -10,8 +10,8 @@ sys.path.append("../")
 from lib import run_funcs
 from lib import data_process as dp
 from lib import wave_construction as be
-from instruments.alazar import ATS9870_NPT as npt
-from instruments.alazar import atsapi as ats
+# from instruments.alazar import ATS9870_NPT as npt
+# from instruments.alazar import atsapi as ats
 import yaml
 import tkinter.filedialog as filedialog
 import json

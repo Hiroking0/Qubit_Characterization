@@ -7,7 +7,7 @@ Created on Thu Sep  8 12:17:01 2022
 import sys
 sys.path.append("../")
 
-from instruments.TekAwg import tek_awg as tawg
+# from instruments.TekAwg import tek_awg as tawg
 import numpy as np
 import matplotlib.pyplot as plt
 import time

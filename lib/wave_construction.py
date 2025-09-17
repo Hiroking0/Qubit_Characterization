@@ -6,7 +6,7 @@ Created on Thu Sep  8 12:17:01 2022
 """
 import sys
 sys.path.append("../")
-
+from instruments.keysight_M32032A_driver import KsAwg
 # from instruments.TekAwg import tek_awg as tawg
 import numpy as np
 import matplotlib.pyplot as plt
@@ -23,6 +23,10 @@ def get_awg():
     #maybe use awg.write("*RST")
     
     return awg
+
+def get_ks():
+    ks = KsAwg()
+    return ks
 
 #turns channels on
 #makes sure pattern repeat is set correctly
@@ -537,6 +541,81 @@ class PulseGroup:
         
         time.sleep(.1)
         subseq_waves(awg, c1Waves, name, pattern_repeat, zero_multiple, subseq_channels)
+            
+    def send_waves_keysight(self, ks:KsAwg, name, pattern_repeat, zero_length, zero_multiple, readout_trigger_offset, decimation):
+        """
+        Uploads waveform data to a Keysight AWG, sets up subsequences, and creates a zero-padding waveform.
+
+        This function:
+        1. Adjusts timing parameters based on the decimation factor.
+        2. Collects channel waveforms from `self.get_waveforms()`.
+        3. Filters out channels that are effectively empty.
+        4. Clears all existing waveforms and subsequences on the AWG.
+        5. Uploads valid waveforms per channel using `send_waves`.
+        6. Creates and registers a zero-valued waveform for idle segments.
+        7. Builds subsequences across the active channels using `subseq_waves`.
+
+        Parameters
+        ----------
+        awg : object
+            AWG driver instance that provides methods like `delete_all_waveforms`,
+            `delete_all_subseq`, and `new_waveform`.
+        name : str
+            Base name for uploaded waveforms/subsequences.
+        pattern_repeat : int
+            Number of times the subsequence pattern should repeat.
+        zero_length : int
+            Length (in samples) of the zero-padding waveform before decimation.
+        zero_multiple : int
+            Number of zero segments to insert between subsequences before decimation.
+        readout_trigger_offset : int
+            Sample offset for the readout trigger before decimation.
+        decimation : int
+            Factor by which to scale down timing-related parameters.
+
+        Notes
+        -----
+        - Requires global `PulseGroup` (for setting READOUT_TRIGGER_OFFSET).
+        - Assumes existence of helper functions `send_waves` and `subseq_waves`.
+        - Uses `tawg.Waveform` to construct the zero-valued waveform.
+        - Channel “emptiness” is heuristically determined by checking the last
+        waveform's `.channel` field against a small threshold.
+        - Sleeps are inserted between steps to ensure the AWG processes updates.
+        """
+
+        PulseGroup.READOUT_TRIGGER_OFFSET = int(readout_trigger_offset/decimation)
+        zero_multiple = int(zero_multiple/decimation)
+        #First convert all arrays to waveforms, then send
+        (c1Waves, c2Waves, c3Waves, c4Waves) = self.get_waveforms()
+        send_waves_arr = []
+        subseq_channels = []
+        if not np.all(c1Waves[-1].channel < 1e-10):
+            send_waves_arr.append(c1Waves)
+            subseq_channels.append(1)
+
+        send_waves_arr.append(c2Waves)
+        subseq_channels.append(2)
+
+        if not np.all(c3Waves[-1].channel < 1e-10):
+            send_waves_arr.append(c3Waves)
+            subseq_channels.append(3)
+        if not np.all(c4Waves[-1].channel < 1e-10):
+            send_waves_arr.append(c4Waves)
+            subseq_channels.append(4)
+        
+        
+        ks.AWGflush()
+        time.sleep(.5)
+        
+        for i in range(len(send_waves_arr)):
+            send_waves_ks(ks, send_waves_arr[i], name, channel = subseq_channels[i])
+            time.sleep(.1)
+            
+        # ks.new_waveform('zero', tawg.Waveform(np.array([0]*zero_length, dtype = np.float32), 0, 0))
+        
+        time.sleep(.1)
+        subseq_waves(ks, c1Waves, name, pattern_repeat, zero_multiple, subseq_channels)
+        
         
     #This function will add one column of a pulse. All params should be Pulse objects
     def add_pulse(self, pulse):
@@ -633,7 +712,12 @@ def send_waves(awg, arr, name, channel = 1):
         i += 1
         awg.new_waveform(t_name, wave)
     
-    
+def send_waves_ks(ks, arr, name, channel = 1):
+    for i, wave in enumerate(arr):
+        t_name = name + "_" + str(channel) + "_" +str(i)
+        print(t_name)
+        ks.load(arr, ID = i, label = t_name)
+        ks.queue_waveform(channel, ID = i)
     
 """This function is used for waves with long wait times"""
 #wait time in us

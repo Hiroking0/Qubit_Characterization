@@ -20,20 +20,19 @@ if __name__ == "__main__":
     zero_multiple = int_eval(params['zero_multiple'])
     readout_trigger_offset = int_eval(params['readout_trigger_offset'])
     #num_channels = 2
-    awg = be.get_awg()
+    
+    ###### Change this to Keysight 
+    keysight = be.get_ks()
 
-    num_patterns = awg.get_seq_length()
+    pg = sf.get_pg(params)
+    
+    pg.send_waves_keysight(keysight, name, pattern_repeat, zero_length, zero_multiple, readout_trigger_offset, decimation)
+
+    num_patterns = keysight.get_seq_length()
+    
     if params['name'] == 'auto':
         name = params['measurement'] + "_" + str(num_patterns)
     else:
         name = params['name']
-
-    pg = sf.get_pg(params)
-
-    awg = be.get_awg()
-    pg.send_waves_awg(awg, name, pattern_repeat, zero_length, zero_multiple, readout_trigger_offset, decimation)
-    
-    num_patterns = awg.get_seq_length()
-    run_funcs.initialize_awg(awg, num_patterns, pattern_repeat, decimation)
-
-    awg.close()
+        
+    keysight.close()
